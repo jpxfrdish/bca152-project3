@@ -1,0 +1,46 @@
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "esp_log.h"
+#include "node_config.h"
+#include "dht11.h"
+#include "sensors.h"
+
+static const char *TAG = "step1";
+
+static void sensor_test_task(void *arg)
+{
+    TickType_t last_wake = xTaskGetTickCount();
+    int count = 0;
+
+    for (;;) {
+        vTaskDelayUntil(&last_wake, pdMS_TO_TICKS(SENSOR_PERIOD_MS));
+        count++;
+
+        uint8_t motion = pir_read_and_clear();
+        int raw = 0;
+        float light = 0;
+        ldr_read(&raw, &light);
+
+        if (count % 2 == 0) {            /* DHT11: once every 2 s */
+            float t, h;
+            esp_err_t e = dht11_read(&t, &h);
+            if (e == ESP_OK) {
+                ESP_LOGI(TAG, "#%d T=%.1fC RH=%.1f%% motion=%u light=%.0f%% (raw %d)",
+                         count, t, h, motion, light, raw);
+            } else {
+                ESP_LOGW(TAG, "#%d DHT11 REJECTED: %s | motion=%u light=%.0f%%",
+                         count, esp_err_to_name(e), motion, light);
+            }
+        } else {
+            ESP_LOGI(TAG, "#%d motion=%u light=%.0f%% (raw %d)", count, motion, light, raw);
+        }
+    }
+}
+
+void app_main(void)
+{
+    ESP_LOGI(TAG, "Room: %s  Device ID: %s", NODE_ROOM, NODE_ID);
+    ESP_ERROR_CHECK(sensors_init());
+    xTaskCreatePinnedToCore(sensor_test_task, "sensor", TASK_SENSOR_STACK, NULL,
+                            TASK_SENSOR_PRIO, NULL, TASK_SENSOR_CORE);
+}

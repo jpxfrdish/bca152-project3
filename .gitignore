@@ -1,0 +1,7 @@
+.pio/
+.vscode/
+include/secrets.h
+server/.env
+server/mosquitto/passwd
+sdkconfig.*
+!sdkconfig.defaults
