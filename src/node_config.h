@@ -22,10 +22,22 @@
 #endif
 
 /* Pins (regular ESP32) */
-#define PIN_DHT22        25
-#define PIN_PIR          26
-#define PIN_LDR_AO       34
-#define PIN_SERVO        18
+#include "sdkconfig.h"
+#if CONFIG_IDF_TARGET_ESP32
+  /* Classic ESP32 DevKit (kitchen, bathroom, living room) */
+  #define PIN_DHT22   25
+  #define PIN_PIR     26
+  #define PIN_LDR_AO  34      /* ADC1_CH6 */
+  #define PIN_SERVO   18
+#elif CONFIG_IDF_TARGET_ESP32S2 || CONFIG_IDF_TARGET_ESP32S3
+  /* ESP32-S2 / ESP32-S3 (bedroom). GPIO1-10 are ADC1 on both chips. */
+  #define PIN_DHT22   4
+  #define PIN_PIR     5
+  #define PIN_LDR_AO  1       /* ADC1_CH0 */
+  #define PIN_SERVO   6
+#else
+  #error "Unsupported chip: add a pin map for this target in node_config.h"
+#endif
 
 /* LDR: 0 = brighter gives a higher number (your 2-pin LDR + 10k) */
 #define LDR_AO_INVERTED         0
