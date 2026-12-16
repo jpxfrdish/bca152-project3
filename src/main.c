@@ -1,62 +1,63 @@
-#include <time.h>
+/*
+ * main.c - BCA152 Project 3, ESP-IDF entry point (app_main).
+ *
+ * Start-up:
+ *   1. NVS (needed by Wi-Fi), shared objects (event group, queue, mutex)
+ *   2. print the node identity (room, device id, MAC)
+ *   3. GPIO / ADC / DHT11 init
+ *   4. Wi-Fi + SNTP (run in the background)
+ *   5. FreeRTOS tasks: sensor, upload, monitor
+ */
+#include <stdio.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "nvs_flash.h"
+#include "esp_mac.h"
+#include "esp_system.h"
+#include "esp_timer.h"
 #include "esp_log.h"
+
 #include "node_config.h"
 #include "app_shared.h"
-#include "dht11.h"
+#include "tasks.h"
 #include "sensors.h"
 #include "wifi_mgr.h"
 #include "time_sync.h"
+#include "secrets.h"
 
-static const char *TAG = "step2";
+static const char *TAG = "main";
 
 EventGroupHandle_t g_net_events;
-QueueHandle_t      g_reading_queue;   /* used from Step 4 */
+QueueHandle_t      g_reading_queue;
 
-static void sensor_test_task(void *arg)
+static TaskHandle_t s_sensor_h, s_upload_h, s_monitor_h;
+
+/* Health report every MONITOR_PERIOD_MS: memory, counters, free stack. */
+void monitor_task(void *arg)
 {
-    TickType_t last_wake = xTaskGetTickCount();
-    int count = 0;
-
     for (;;) {
-        vTaskDelayUntil(&last_wake, pdMS_TO_TICKS(SENSOR_PERIOD_MS));
-        count++;
-
-        uint8_t motion = pir_read_and_clear();
-        int raw = 0;
-        float light = 0;
-        ldr_read(&raw, &light);
-
-        /* Show the real time once it is synced */
-        char when[24] = "time not synced";
-        if (xEventGroupGetBits(g_net_events) & EVT_TIME_SYNCED) {
-            time_t now = time(NULL);
-            struct tm t;
-            localtime_r(&now, &t);
-            strftime(when, sizeof(when), "%H:%M:%S", &t);
-        }
-
-        if (count % 2 == 0) {
-            float t, h;
-            esp_err_t e = dht11_read(&t, &h);
-            if (e == ESP_OK) {
-                ESP_LOGI(TAG, "[%s] T=%.1fC RH=%.1f%% motion=%u light=%.0f%% RSSI=%d",
-                         when, t, h, motion, light, wifi_mgr_rssi());
-            } else {
-                ESP_LOGW(TAG, "[%s] DHT11 REJECTED: %s | motion=%u light=%.0f%%",
-                         when, esp_err_to_name(e), motion, light);
-            }
-        } else {
-            ESP_LOGI(TAG, "[%s] motion=%u light=%.0f%%", when, motion, light);
-        }
+        vTaskDelay(pdMS_TO_TICKS(MONITOR_PERIOD_MS));
+        app_stats_t s = stats_get();
+        EventBits_t b = xEventGroupGetBits(g_net_events);
+        ESP_LOGI("health",
+            "[%s] up=%llus heap=%lu min=%lu | wifi=%d time=%d | q=%u | "
+            "samples=%lu dht_err=%lu dropped=%lu sent=%lu ok=%lu fail=%lu wifi_drop=%lu",
+            NODE_ID, (unsigned long long)(esp_timer_get_time() / 1000000),
+            (unsigned long)esp_get_free_heap_size(), (unsigned long)esp_get_minimum_free_heap_size(),
+            !!(b & EVT_WIFI_CONNECTED), !!(b & EVT_TIME_SYNCED),
+            (unsigned)uxQueueMessagesWaiting(g_reading_queue),
+            (unsigned long)s.samples, (unsigned long)s.dht_errors, (unsigned long)s.queue_dropped,
+            (unsigned long)s.records_sent, (unsigned long)s.uploads_ok, (unsigned long)s.uploads_failed,
+            (unsigned long)s.wifi_disconnects);
+        ESP_LOGI("health", "stack free: sensor=%u upload=%u monitor=%u",
+            (unsigned)uxTaskGetStackHighWaterMark(s_sensor_h),
+            (unsigned)uxTaskGetStackHighWaterMark(s_upload_h),
+            (unsigned)uxTaskGetStackHighWaterMark(s_monitor_h));
     }
 }
 
 void app_main(void)
 {
-    /* NVS flash storage - Wi-Fi needs it */
     esp_err_t err = nvs_flash_init();
     if (err == ESP_ERR_NVS_NO_FREE_PAGES || err == ESP_ERR_NVS_NEW_VERSION_FOUND) {
         ESP_ERROR_CHECK(nvs_flash_erase());
@@ -64,15 +65,29 @@ void app_main(void)
     }
     ESP_ERROR_CHECK(err);
 
-    g_net_events = xEventGroupCreate();
+    g_net_events    = xEventGroupCreate();
+    g_reading_queue = xQueueCreate(READING_QUEUE_LEN, sizeof(sensor_reading_t));
     stats_init();
+    configASSERT(g_net_events && g_reading_queue);
 
-    ESP_LOGI(TAG, "Room: %s  Device ID: %s", NODE_ROOM, NODE_ID);
+    uint8_t mac[6];
+    esp_read_mac(mac, ESP_MAC_WIFI_STA);
+    ESP_LOGI(TAG, "==============================================");
+    ESP_LOGI(TAG, " BCA152 Project 3 node");
+    ESP_LOGI(TAG, " room      : %s", NODE_ROOM);
+    ESP_LOGI(TAG, " device id : %s", NODE_ID);
+    ESP_LOGI(TAG, " MAC       : %02X:%02X:%02X:%02X:%02X:%02X",
+             mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
+    ESP_LOGI(TAG, "==============================================");
+
     ESP_ERROR_CHECK(sensors_init());
+    wifi_mgr_start();
+    time_sync_start();
 
-    wifi_mgr_start();      /* connects in the background */
-    time_sync_start();     /* gets the time once Wi-Fi is up */
+    xTaskCreatePinnedToCore(sensor_task, "sensor", TASK_SENSOR_STACK, NULL,
+                            TASK_SENSOR_PRIO, &s_sensor_h, TASK_SENSOR_CORE);
+    xTaskCreate(upload_task,  "upload",  TASK_UPLOAD_STACK,  NULL, TASK_UPLOAD_PRIO,  &s_upload_h);
+    xTaskCreate(monitor_task, "monitor", TASK_MONITOR_STACK, NULL, TASK_MONITOR_PRIO, &s_monitor_h);
 
-    xTaskCreatePinnedToCore(sensor_test_task, "sensor", TASK_SENSOR_STACK, NULL,
-                            TASK_SENSOR_PRIO, NULL, TASK_SENSOR_CORE);
+    ESP_LOGI(TAG, "all tasks started");
 }
