@@ -89,5 +89,8 @@ void app_main(void)
     xTaskCreate(upload_task,  "upload",  TASK_UPLOAD_STACK,  NULL, TASK_UPLOAD_PRIO,  &s_upload_h);
     xTaskCreate(monitor_task, "monitor", TASK_MONITOR_STACK, NULL, TASK_MONITOR_PRIO, &s_monitor_h);
 
+#if NODE_HAS_SERVO
+    door_start();     /* living room only: servo + MQTT door lock */
+#endif
     ESP_LOGI(TAG, "all tasks started");
 }

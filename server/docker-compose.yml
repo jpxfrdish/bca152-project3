@@ -28,6 +28,16 @@ services:
       - grafana-data:/var/lib/grafana
     depends_on: [influxdb]
 
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: p3-mosquitto
+    restart: unless-stopped
+    ports: ["1883:1883"]
+    volumes:
+      - ./mosquitto:/mosquitto/config
+      - mosquitto-data:/mosquitto/data
+
 volumes:
   influx-data:
   grafana-data:
+  mosquitto-data:
