@@ -1,0 +1,7 @@
+apiVersion: 1
+providers:
+  - name: bca152
+    folder: BCA152 Project 3
+    type: file
+    options:
+      path: /etc/grafana/provisioning/dashboards

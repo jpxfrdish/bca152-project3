@@ -15,5 +15,19 @@ services:
     volumes:
       - influx-data:/var/lib/influxdb2
 
+  grafana:
+    image: grafana/grafana-oss:11.3.0
+    container_name: p3-grafana
+    restart: unless-stopped
+    ports: ["3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+      INFLUX_READ_TOKEN: ${INFLUX_READ_TOKEN}
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    depends_on: [influxdb]
+
 volumes:
   influx-data:
+  grafana-data:

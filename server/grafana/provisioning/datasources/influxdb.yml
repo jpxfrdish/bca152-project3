@@ -1,0 +1,14 @@
+apiVersion: 1
+datasources:
+  - name: InfluxDB-SmartHome
+    uid: influx-smarthome
+    type: influxdb
+    access: proxy
+    url: http://influxdb:8086
+    isDefault: true
+    jsonData:
+      version: Flux
+      organization: bca152
+      defaultBucket: smarthome
+    secureJsonData:
+      token: ${INFLUX_READ_TOKEN}   # read-only token from server/.env
