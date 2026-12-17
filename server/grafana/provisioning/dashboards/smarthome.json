@@ -23,6 +23,384 @@
   },
   "panels": [
     {
+      "id": 19,
+      "type": "text",
+      "title": "",
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 2
+      },
+      "options": {
+        "mode": "markdown",
+        "content": "### How does each room feel right now?\nEach tile says it in words. **Green = comfortable**, orange/yellow = getting warm, dry or humid, **red = too hot or too humid**. Grey *Offline* = no data from that room in the last 2 minutes. Exact numbers are in the table and graphs below."
+      }
+    },
+    {
+      "id": 20,
+      "type": "stat",
+      "title": "Temperature",
+      "description": "DHT11 temperature, latest reading per room (last 2 min).",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influx-smarthome"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 2,
+        "w": 12,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influx-smarthome"
+          },
+          "query": "from(bucket: \"smarthome\")\n  |> range(start: -2m)\n  |> filter(fn: (r) => r._measurement == \"environment\" and r._field == \"temperature_c\")\n  |> keep(columns: [\"_time\", \"_value\", \"room\"])\n  |> group(columns: [\"room\"])\n  |> last()"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__field.labels.room}",
+          "noValue": "Offline",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#6e6e6e"
+          },
+          "mappings": [
+            {
+              "type": "range",
+              "options": {
+                "from": -50,
+                "to": 19.99,
+                "result": {
+                  "text": "Cold (below 20 °C)",
+                  "color": "blue",
+                  "index": 0
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 20,
+                "to": 25.99,
+                "result": {
+                  "text": "Comfortable (20–26 °C)",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 26,
+                "to": 29.99,
+                "result": {
+                  "text": "Warm (26–30 °C)",
+                  "color": "orange",
+                  "index": 2
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 30,
+                "to": 80,
+                "result": {
+                  "text": "HOT (30 °C or more)",
+                  "color": "red",
+                  "index": 3
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 21,
+      "type": "stat",
+      "title": "Humidity",
+      "description": "DHT11 relative humidity, latest reading per room (last 2 min).",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influx-smarthome"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 2,
+        "w": 12,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influx-smarthome"
+          },
+          "query": "from(bucket: \"smarthome\")\n  |> range(start: -2m)\n  |> filter(fn: (r) => r._measurement == \"environment\" and r._field == \"humidity_pct\")\n  |> keep(columns: [\"_time\", \"_value\", \"room\"])\n  |> group(columns: [\"room\"])\n  |> last()"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__field.labels.room}",
+          "noValue": "Offline",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#6e6e6e"
+          },
+          "mappings": [
+            {
+              "type": "range",
+              "options": {
+                "from": 0,
+                "to": 29.99,
+                "result": {
+                  "text": "Too dry (below 30 %)",
+                  "color": "orange",
+                  "index": 0
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 30,
+                "to": 60,
+                "result": {
+                  "text": "Comfortable (30–60 %)",
+                  "color": "green",
+                  "index": 1
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 60.01,
+                "to": 70,
+                "result": {
+                  "text": "A bit humid (60–70 %)",
+                  "color": "yellow",
+                  "index": 2
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 70.01,
+                "to": 100,
+                "result": {
+                  "text": "Very humid (over 70 %)",
+                  "color": "red",
+                  "index": 3
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 22,
+      "type": "stat",
+      "title": "Light",
+      "description": "LDR light level, latest reading per room (last 2 min).",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influx-smarthome"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 12,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influx-smarthome"
+          },
+          "query": "from(bucket: \"smarthome\")\n  |> range(start: -2m)\n  |> filter(fn: (r) => r._measurement == \"environment\" and r._field == \"light_pct\")\n  |> keep(columns: [\"_time\", \"_value\", \"room\"])\n  |> group(columns: [\"room\"])\n  |> last()"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__field.labels.room}",
+          "noValue": "Offline",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#6e6e6e"
+          },
+          "mappings": [
+            {
+              "type": "range",
+              "options": {
+                "from": 0,
+                "to": 9.99,
+                "result": {
+                  "text": "Dark",
+                  "color": "#1f2a44",
+                  "index": 0
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 10,
+                "to": 39.99,
+                "result": {
+                  "text": "Dim",
+                  "color": "#6b5a1e",
+                  "index": 1
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 40,
+                "to": 79.99,
+                "result": {
+                  "text": "Bright",
+                  "color": "#c9971f",
+                  "index": 2
+                }
+              }
+            },
+            {
+              "type": "range",
+              "options": {
+                "from": 80,
+                "to": 100,
+                "result": {
+                  "text": "Very bright",
+                  "color": "#ffd94a",
+                  "index": 3
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
+      "id": 23,
+      "type": "stat",
+      "title": "Movement (last 30 s)",
+      "description": "PIR: 'Someone is here' if motion was seen in the last 30 seconds.",
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influx-smarthome"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 7,
+        "w": 12,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "influxdb",
+            "uid": "influx-smarthome"
+          },
+          "query": "from(bucket: \"smarthome\")\n  |> range(start: -30s)\n  |> filter(fn: (r) => r._measurement == \"environment\" and r._field == \"motion\")\n  |> keep(columns: [\"_time\", \"_value\", \"room\"])\n  |> group(columns: [\"room\"])\n  |> max()"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__field.labels.room}",
+          "noValue": "Offline",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#6e6e6e"
+          },
+          "mappings": [
+            {
+              "type": "value",
+              "options": {
+                "0": {
+                  "text": "Nobody moving",
+                  "color": "#6e6e6e",
+                  "index": 0
+                },
+                "1": {
+                  "text": "Someone is here",
+                  "color": "blue",
+                  "index": 1
+                }
+              }
+            }
+          ]
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ]
+        },
+        "colorMode": "background",
+        "graphMode": "none",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "auto"
+      }
+    },
+    {
       "id": 9,
       "type": "table",
       "title": "Latest record per room (proves live data)",
@@ -33,7 +411,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 0,
+        "y": 12,
         "w": 24,
         "h": 6
       },
@@ -160,7 +538,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 6,
+        "y": 18,
         "w": 24,
         "h": 4
       },
@@ -217,14 +595,14 @@
       "id": 1,
       "type": "timeseries",
       "title": "Temperature (°C)",
-      "description": "DHT11 temperature per room, °C",
+      "description": "DHT11 temperature per room, °C. Background bands: blue = cold, green = comfortable, orange = warm, red = hot.",
       "datasource": {
         "type": "influxdb",
         "uid": "influx-smarthome"
       },
       "gridPos": {
         "x": 0,
-        "y": 10,
+        "y": 22,
         "w": 12,
         "h": 8
       },
@@ -245,7 +623,31 @@
           "custom": {
             "lineWidth": 2,
             "showPoints": "never",
-            "spanNulls": true
+            "spanNulls": true,
+            "thresholdsStyle": {
+              "mode": "area"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "blue",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 20
+              },
+              {
+                "color": "orange",
+                "value": 26
+              },
+              {
+                "color": "red",
+                "value": 30
+              }
+            ]
           }
         },
         "overrides": []
@@ -270,14 +672,14 @@
       "id": 2,
       "type": "timeseries",
       "title": "Relative humidity (%)",
-      "description": "DHT11 relative humidity per room, %RH",
+      "description": "DHT11 relative humidity per room, %RH. Background bands: orange = too dry, green = comfortable, yellow = a bit humid, red = very humid.",
       "datasource": {
         "type": "influxdb",
         "uid": "influx-smarthome"
       },
       "gridPos": {
         "x": 12,
-        "y": 10,
+        "y": 22,
         "w": 12,
         "h": 8
       },
@@ -298,7 +700,31 @@
           "custom": {
             "lineWidth": 2,
             "showPoints": "never",
-            "spanNulls": true
+            "spanNulls": true,
+            "thresholdsStyle": {
+              "mode": "area"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "orange",
+                "value": null
+              },
+              {
+                "color": "green",
+                "value": 30
+              },
+              {
+                "color": "yellow",
+                "value": 60
+              },
+              {
+                "color": "red",
+                "value": 70
+              }
+            ]
           }
         },
         "overrides": []
@@ -330,7 +756,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 18,
+        "y": 30,
         "w": 12,
         "h": 8
       },
@@ -401,7 +827,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 18,
+        "y": 30,
         "w": 12,
         "h": 8
       },
@@ -456,7 +882,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 26,
+        "y": 38,
         "w": 12,
         "h": 8
       },
@@ -527,7 +953,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 26,
+        "y": 38,
         "w": 12,
         "h": 8
       },
